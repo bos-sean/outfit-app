@@ -69,7 +69,7 @@ function dressinessPenalties(outfit, pieces, occasion) {
   });
   if (outside) {
     const word = effectiveDressiness(outside, outfit) < low ? 'casual' : 'dressy';
-    penalties.push({ points: 20, reason: `The ${outside.type} ${isOrAre(outside.type)} too ${word} for ${OCCASION_LABELS[occasion]}` });
+    penalties.push({ points: 25, reason: `The ${outside.type} ${isOrAre(outside.type)} too ${word} for ${OCCASION_LABELS[occasion]}` });
   }
   return penalties;
 }
@@ -110,10 +110,17 @@ export function scoreOutfit(outfit, { occasion, weather }) {
     ...patternPenalties(pieces),
   ];
   const score = Math.max(0, 100 - penalties.reduce((sum, p) => sum + p.points, 0));
+  const hasCaveat = penalties.length > 0;
   if (!outfit.top || !outfit.bottom) {
-    return { score, rating: 'Okay', reason: 'Add a top and a bottom to get a rating' };
+    return { score, rating: 'Okay', reason: 'Add a top and a bottom to get a rating', hasCaveat, incomplete: true };
   }
   const worst = penalties.reduce((a, b) => (b.points > a.points ? b : a), { points: 0, reason: null });
   const reason = worst.reason ?? `${outfit.top.colour.family} and ${outfit.bottom.colour.family} go well together`;
-  return { score, rating: ratingFor(score), reason };
+  return { score, rating: ratingFor(score), reason, hasCaveat };
+}
+
+export function ratingNote({ rating, reason, hasCaveat, incomplete }) {
+  if (incomplete) return reason;
+  if (rating === 'Great' && hasCaveat) return `Great overall, with one note. ${reason}`;
+  return `${rating}: ${reason}`;
 }

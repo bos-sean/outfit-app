@@ -16,6 +16,7 @@ async function start() {
     toast("Your wardrobe couldn't be opened. Close the app and try again");
   }
   showScreen('outfit');
+  navigator.serviceWorker?.register('sw.js').catch(() => {});
 }
 
 start();

@@ -2,7 +2,7 @@ import { getState, registerScreen, setState, showScreen, toast } from '../shell.
 import { applySuggestion, flipCap, setContext, swipe, toggleLock, toggleOptional, zoneSlot } from '../outfit-state.js';
 import { renderMannequin } from '../mannequin.js';
 import { attachGestures } from '../gestures.js';
-import { scoreOutfit, SLOT_OF_TYPE } from '../rules.js';
+import { ratingNote, scoreOutfit, SLOT_OF_TYPE } from '../rules.js';
 import { saveOutfit, StorageFullError } from '../db.js';
 import { segmented } from '../ui.js';
 
@@ -96,9 +96,9 @@ function mount(el) {
     );
     renderMannequin(stage, state.outfit);
     chips.replaceChildren(...CHIPS.map(([slot, label]) => chip(state, slot, label, pressChip)));
-    const { rating, reason } = scoreOutfit(state.outfit, state);
-    note.textContent = rating === 'Okay' && reason.startsWith('Add') ? reason : `${rating}: ${reason}`;
-    note.dataset.rating = rating;
+    const result = scoreOutfit(state.outfit, state);
+    note.textContent = ratingNote(result);
+    note.dataset.rating = result.rating;
     const { headwear, capBackwards } = state.outfit;
     flipButton.hidden = !(headwear?.type === 'cap' && headwear.backImage);
     flipButton.textContent = capBackwards ? 'Face forwards' : 'Face backwards';

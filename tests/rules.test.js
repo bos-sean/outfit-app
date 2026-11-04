@@ -1,7 +1,7 @@
 import { test, assert, assertEqual } from './harness.js';
 import { item, outfit } from './helpers.js';
 import { familyFromHex, accentsCompatible, luminance } from '../js/colour.js';
-import { scoreOutfit } from '../js/rules.js';
+import { scoreOutfit, ratingNote } from '../js/rules.js';
 
 const whiteTop = (o = {}) => item({ type: 'top', family: 'white', ...o });
 const navyPants = (o = {}) => item({ type: 'pants', family: 'navy', ...o });
@@ -63,9 +63,32 @@ test('three accents is too many colours', () => {
 
 test('very dressy top with very casual pants is a clash', () => {
   const result = scoreOutfit(outfit({ top: whiteTop({ dressiness: 5 }), bottom: navyPants({ dressiness: 1 }) }), school);
-  assertEqual(result.score, 35);
+  assertEqual(result.score, 30);
   assertEqual(result.rating, 'Clash');
   assert(/too dressy/.test(result.reason), result.reason);
+});
+
+test('one piece outside the occasion drops below Great', () => {
+  const result = scoreOutfit(outfit({ top: whiteTop({ dressiness: 3 }), bottom: navyPants({ type: 'shorts', dressiness: 1 }) }), { occasion: 'dressy', weather: 'mild' });
+  assertEqual(result.score, 75);
+  assertEqual(result.rating, 'Good');
+});
+
+test('flawless outfits have no caveat', () => {
+  assertEqual(scoreOutfit(outfit({ top: whiteTop(), bottom: navyPants() }), school).hasCaveat, false);
+});
+
+test('outfits with a problem have a caveat', () => {
+  const result = scoreOutfit(outfit({ top: whiteTop(), bottom: navyPants() }), { occasion: 'school', weather: 'cold' });
+  assertEqual(result.rating, 'Great');
+  assertEqual(result.hasCaveat, true);
+});
+
+test('ratingNote keeps the rating and the reason consistent', () => {
+  assertEqual(ratingNote({ rating: 'Great', reason: 'white and navy go well together', hasCaveat: false }), 'Great: white and navy go well together');
+  assertEqual(ratingNote({ rating: 'Great', reason: "You'd want a jacket or hoodie in the cold", hasCaveat: true }), "Great overall, with one note. You'd want a jacket or hoodie in the cold");
+  assertEqual(ratingNote({ rating: 'Clash', reason: 'red and green clash', hasCaveat: true }), 'Clash: red and green clash');
+  assertEqual(ratingNote({ rating: 'Okay', reason: 'Add a top and a bottom to get a rating', hasCaveat: false, incomplete: true }), 'Add a top and a bottom to get a rating');
 });
 
 test('same shade accents lose contrast points', () => {

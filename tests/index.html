@@ -8,7 +8,7 @@
 <pre id="results">Running</pre>
 <script type="module">
 import { run, report } from './harness.js';
-const files = ['./rules.test.js', './suggest.test.js', './db.test.js', './cutout.test.js', './outfit-state.test.js', './gestures.test.js', './placement.test.js'];
+const files = ['./rules.test.js', './suggest.test.js', './db.test.js', './cutout.test.js', './outfit-state.test.js', './gestures.test.js', './placement.test.js', './offline.test.js'];
 try {
   for (const file of files) await import(file);
   await run();
