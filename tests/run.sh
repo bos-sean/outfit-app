@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 
 python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 &
 SERVER=$!
+disown "$SERVER"
 trap 'kill "$SERVER" 2>/dev/null; rm -rf "$PROFILE"' EXIT
 sleep 1
 
