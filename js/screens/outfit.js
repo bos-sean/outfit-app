@@ -4,6 +4,7 @@ import { renderMannequin } from '../mannequin.js';
 import { attachGestures } from '../gestures.js';
 import { scoreOutfit, SLOT_OF_TYPE } from '../rules.js';
 import { saveOutfit, StorageFullError } from '../db.js';
+import { segmented } from '../ui.js';
 
 const OCCASIONS = [['school', 'School'], ['day-out', 'Day out'], ['dressy', 'Dressy']];
 const WEATHER = [['warm', 'Warm'], ['mild', 'Mild'], ['cold', 'Cold']];
@@ -29,22 +30,6 @@ function writeContext({ occasion, weather }) {
 }
 
 const hasItems = (state, slot) => state.items.some((item) => SLOT_OF_TYPE[item.type] === slot);
-
-function segmented(options, current, label, onPick) {
-  const group = document.createElement('div');
-  group.className = 'segmented';
-  group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', label);
-  for (const [value, text] of options) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = text;
-    button.setAttribute('aria-pressed', String(value === current));
-    button.onclick = () => onPick(value);
-    group.append(button);
-  }
-  return group;
-}
 
 function chip(state, slot, label, onPress) {
   const button = document.createElement('button');

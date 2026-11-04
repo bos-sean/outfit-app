@@ -218,3 +218,78 @@ button.primary {
 
 .actions .primary { flex: 1; }
 .actions button:not(.primary) { display: flex; align-items: center; justify-content: center; font-size: 14px; }
+
+h1 { margin: 4px 0 10px; font-size: 24px; font-weight: 650; }
+h2 { margin: 18px 0 8px; font-size: 16px; font-weight: 600; }
+.hint { margin: 8px 0; color: var(--muted); font-size: 15px; }
+.status { margin: 12px 0; font-size: 16px; }
+.error { margin: 10px 0; color: var(--clash); font-size: 15px; }
+
+.file-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 8px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.file-button.quiet {
+  margin-top: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 400;
+}
+.file-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.secondary-wide, .wide { width: 100%; margin-top: 8px; }
+
+.placement {
+  height: 300px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field { margin-top: 14px; }
+.field-label { margin-bottom: 6px; font-size: 14px; color: var(--muted); }
+
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.swatch { min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 10px; }
+.swatch[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 1px; }
+
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 10px; }
+.check input { width: 22px; height: 22px; }
+
+.form-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 16px; }
+.danger { width: 100%; margin: 12px 0 8px; color: var(--clash); }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.grid-item { height: 108px; padding: 8px; }
+.grid-item img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+.saved-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.saved-cell { display: grid; gap: 6px; }
+.saved-open { height: 230px; padding: 8px; }
+.saved-delete { color: var(--muted); font-size: 14px; }

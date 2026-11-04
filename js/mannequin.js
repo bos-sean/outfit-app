@@ -35,7 +35,7 @@ const BODY = `
 
 const urls = new WeakMap();
 
-function urlFor(blob) {
+export function imageUrl(blob) {
   if (!urls.has(blob)) urls.set(blob, URL.createObjectURL(blob));
   return urls.get(blob);
 }
@@ -55,7 +55,7 @@ export function placeImage(image, placement) {
 
 function imageFor(item, blob) {
   const image = document.createElementNS(SVG, 'image');
-  image.setAttribute('href', urlFor(blob));
+  image.setAttribute('href', imageUrl(blob));
   image.dataset.itemId = item.id;
   placeImage(image, item.placement);
   return image;
