@@ -1,0 +1,220 @@
+:root {
+  color-scheme: light dark;
+  --bg: #F4F1EA;
+  --surface: #FFFFFF;
+  --ink: #24221E;
+  --muted: #6B675E;
+  --line: #D9D4C8;
+  --primary: #24221E;
+  --on-primary: #FFFFFF;
+  --selected: #E4DFD2;
+  --mannequin-body: #D6D2C6;
+  --mannequin-stand: #8D8A80;
+  --great: #2C6E3F;
+  --good: #3E6A7A;
+  --okay: #8A5A0E;
+  --clash: #A32D2D;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1B1A18;
+    --surface: #282623;
+    --ink: #F2EFE8;
+    --muted: #A8A499;
+    --line: #3E3B36;
+    --primary: #F2EFE8;
+    --on-primary: #1B1A18;
+    --selected: #3E3B36;
+    --mannequin-body: #55524B;
+    --mannequin-stand: #6E6B63;
+    --great: #7FC794;
+    --good: #8EC0D2;
+    --okay: #E0B566;
+    --clash: #EE9090;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+}
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+#screen {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 16px;
+}
+
+#screen[data-screen="outfit"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+#tabs {
+  display: flex;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+#tabs button {
+  flex: 1;
+  min-height: 50px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+#tabs button[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+#toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(66px + env(safe-area-inset-bottom));
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 15px;
+  z-index: 10;
+}
+
+.pickers {
+  display: grid;
+  gap: 6px;
+}
+
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.segmented button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0 4px;
+  font-size: 15px;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.mannequin {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.chip[data-state="off"], .chip[data-state="empty"] {
+  background: none;
+  color: var(--muted);
+}
+
+.chip[data-state="empty"] { border-style: dashed; }
+
+.chip[data-state="locked"] {
+  background: var(--selected);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+.rating {
+  margin: 0;
+  min-height: 42px;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--muted);
+}
+
+.rating[data-rating="Great"] { color: var(--great); }
+.rating[data-rating="Good"] { color: var(--good); }
+.rating[data-rating="Okay"] { color: var(--okay); }
+.rating[data-rating="Clash"] { color: var(--clash); }
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions .primary { flex: 1; }
+.actions button:not(.primary) { display: flex; align-items: center; justify-content: center; font-size: 14px; }

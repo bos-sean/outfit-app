@@ -34,7 +34,7 @@ function hueGap(a, b) {
 
 export function familyFromHex(hex) {
   const { h, s, l } = toHsl(hex);
-  if (s < 0.12 || l < 0.08 || l > 0.97) {
+  if (s < 0.12 || l < 0.08 || l > 0.92) {
     if (l < 0.2) return 'black';
     if (l > 0.85) return 'white';
     return 'grey';

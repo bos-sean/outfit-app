@@ -18,6 +18,11 @@ test('familyFromHex recognises neutrals and accents', () => {
   assertEqual(familyFromHex('#27AE60'), 'green');
 });
 
+test('off-white and charcoal count as white and black', () => {
+  assertEqual(familyFromHex('#F7F6F1'), 'white');
+  assertEqual(familyFromHex('#1A1A1A'), 'black');
+});
+
 test('accentsCompatible accepts close and opposite hues only', () => {
   assert(accentsCompatible('blue', 'orange'));
   assert(accentsCompatible('blue', 'teal'));
