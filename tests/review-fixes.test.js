@@ -84,6 +84,14 @@ test('backing up is two steps: prepare, then save', async () => {
   assert(findButton('Save backup'), 'no Save backup button');
 });
 
+test('the Saved screen links to the source code', async () => {
+  await fresh();
+  setState(createState([]));
+  showScreen('saved');
+  await wait(100);
+  assert(screen().querySelector('a[href="https://github.com/bos-sean/outfit-app"]'), 'no source code link');
+});
+
 test('opening the Outfit screen keeps the current occasion and weather', () => {
   localStorage.setItem('outfit-context', JSON.stringify({ occasion: 'school', weather: 'warm' }));
   setState(setContext(createState([]), { occasion: 'dressy', weather: 'cold' }));

@@ -1,5 +1,5 @@
 // Change this on every release so phones pick up the new files.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const APP_CACHE = `outfit-app-${VERSION}`;
 const LIBRARY_CACHE = 'outfit-library-1.7.0';
 const LIBRARY_HOSTS = ['esm.sh', 'staticimgly.com'];

@@ -5,6 +5,8 @@ import { loadSaved, outfitFromSaved } from '../outfit-state.js';
 import { renderMannequin } from '../mannequin.js';
 import { button, heading, paragraph } from '../ui.js';
 
+const SOURCE_URL = 'https://github.com/bos-sean/outfit-app';
+
 // Two steps, because an iPhone can refuse to share once preparing the file has taken a while.
 function backupControls() {
   const row = document.createElement('div');
@@ -103,6 +105,12 @@ async function mount(el) {
   title.textContent = 'Backup';
   backup.append(title, paragraph('Your clothes only live on this iPhone. Save a backup to iCloud Drive so you can get them back.'), backupControls());
   el.append(backup);
+
+  const source = document.createElement('a');
+  source.className = 'source-link';
+  source.href = SOURCE_URL;
+  source.textContent = 'View the source code';
+  el.append(source);
 }
 
 registerScreen('saved', { mount });
