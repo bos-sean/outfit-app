@@ -37,6 +37,11 @@ export async function run() {
     }
   }
   const el = document.getElementById('results');
-  el.textContent = [...failures, `${passed} passed, ${failures.length} failed`].join('\n');
-  document.body.dataset.done = 'true';
+  report(el, [...failures, `${passed} passed, ${failures.length} failed`].join('\n'));
+}
+
+// Shows results on the page and hands them to tests/run.py when it's the one running them.
+export function report(el, text) {
+  el.textContent = text;
+  fetch('/__results', { method: 'POST', body: text }).catch(() => {});
 }
