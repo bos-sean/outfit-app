@@ -2,6 +2,9 @@ import { openDb, requestPersistence, getItems } from './db.js';
 import { createState } from './outfit-state.js';
 import { buildTabs, setState, showScreen, toast } from './shell.js';
 import './screens/outfit.js';
+import './screens/add-item.js';
+import './screens/wardrobe.js';
+import './screens/saved.js';
 
 async function start() {
   buildTabs();
