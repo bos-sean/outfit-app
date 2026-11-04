@@ -1,5 +1,5 @@
 // Change this on every release so phones pick up the new files.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const APP_CACHE = `outfit-app-${VERSION}`;
 const LIBRARY_CACHE = 'outfit-library-1.7.0';
 const LIBRARY_HOSTS = ['esm.sh', 'staticimgly.com'];
@@ -30,7 +30,8 @@ const PRECACHE = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(APP_CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  const fresh = PRECACHE.map((file) => new Request(file, { cache: 'reload' }));
+  event.waitUntil(caches.open(APP_CACHE).then((cache) => cache.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

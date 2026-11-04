@@ -222,6 +222,11 @@ test('messages never block the buttons under them', async () => {
   link.remove();
 });
 
+test('updates fetch fresh files instead of the browser cache', async () => {
+  const source = await (await fetch('../sw.js')).text();
+  assert(/cache: 'reload'/.test(source), 'precache can pick up stale files');
+});
+
 test('the background remover finishes caching before the worker can stop', async () => {
   const source = await (await fetch('../sw.js')).text();
   assert(/await cache\.put\(/.test(source), 'cache.put is not awaited');
