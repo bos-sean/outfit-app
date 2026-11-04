@@ -3,6 +3,8 @@ import { familyFromHex } from './colour.js';
 const LIBRARY_URL = 'https://esm.sh/@imgly/background-removal@1.7.0';
 const SOLID_ALPHA = 128;
 const SPECK_FRACTION = 0.01;
+const MIN_PIECE_FRACTION = 0.1;
+const SOFT_EDGE_PIXELS = 2;
 
 export class CutoutError extends Error {
   constructor(code, message = code) {
@@ -117,6 +119,60 @@ export function dominantColour(canvas) {
   return { hex, family: familyFromHex(hex) };
 }
 
+function solidPieces(data, width, height) {
+  const labels = new Int32Array(width * height);
+  const sizes = [0];
+  const stack = [];
+  for (let start = 0; start < labels.length; start++) {
+    if (labels[start] || data[start * 4 + 3] < SOLID_ALPHA) continue;
+    const label = sizes.length;
+    let size = 0;
+    labels[start] = label;
+    stack.push(start);
+    while (stack.length) {
+      const at = stack.pop();
+      size++;
+      const x = at % width;
+      const neighbours = [x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, at - width, at + width];
+      for (const next of neighbours) {
+        if (next < 0 || next >= labels.length || labels[next] || data[next * 4 + 3] < SOLID_ALPHA) continue;
+        labels[next] = label;
+        stack.push(next);
+      }
+    }
+    sizes.push(size);
+  }
+  return { labels, sizes };
+}
+
+// The small model leaves faint blotches around an item. Only large pieces and their soft edges stay.
+export function removeHaze(canvas) {
+  const { width, height } = canvas;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const image = ctx.getImageData(0, 0, width, height);
+  const { data } = image;
+  const { labels, sizes } = solidPieces(data, width, height);
+  const minimum = Math.max(...sizes) * MIN_PIECE_FRACTION;
+
+  let keep = Uint8Array.from(labels, (label) => (label && sizes[label] >= minimum ? 1 : 0));
+  for (let pass = 0; pass < SOFT_EDGE_PIXELS; pass++) {
+    const grown = keep.slice();
+    for (let at = 0; at < keep.length; at++) {
+      if (!keep[at]) continue;
+      const x = at % width;
+      if (x > 0) grown[at - 1] = 1;
+      if (x < width - 1) grown[at + 1] = 1;
+      if (at >= width) grown[at - width] = 1;
+      if (at + width < keep.length) grown[at + width] = 1;
+    }
+    keep = grown;
+  }
+  for (let at = 0; at < keep.length; at++) {
+    if (!keep[at]) data[at * 4 + 3] = 0;
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
 export async function removeBackground(canvas, onProgress = () => {}) {
   const library = await import(LIBRARY_URL);
   const result = await library.removeBackground(await encodePng(canvas), {
@@ -135,6 +191,7 @@ export async function makeCutout(file, onProgress = () => {}, remove = removeBac
   if (!hasTransparency(canvas)) {
     try {
       canvas = await remove(canvas, onProgress);
+      removeHaze(canvas);
     } catch (e) {
       throw new CutoutError('removal-failed', e.message);
     }

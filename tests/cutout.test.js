@@ -1,5 +1,5 @@
 import { test, assert, assertEqual, assertRejects } from './harness.js';
-import { resizeToLimit, hasTransparency, trimToContent, dominantColour, makeCutout, loadImage, CutoutError } from '../js/cutout.js';
+import { resizeToLimit, hasTransparency, trimToContent, dominantColour, makeCutout, loadImage, removeHaze, CutoutError } from '../js/cutout.js';
 
 function canvas(width, height, draw = () => {}) {
   const c = document.createElement('canvas');
@@ -56,6 +56,53 @@ test('trimToContent ignores stray specks left by background removal', () => {
 test('trimToContent keeps a very small item', () => {
   const out = trimToContent(canvas(400, 400, fill('#000000', 10, 10, 1, 1)));
   assertEqual([out.width, out.height], [1, 1]);
+});
+
+const alphaAt = (c, x, y) => c.getContext('2d').getImageData(x, y, 1, 1).data[3];
+
+test('removeHaze erases scattered blotches around the item', () => {
+  const c = canvas(400, 400, (ctx) => {
+    fill('#000000', 100, 100, 200, 200)(ctx);
+    fill('#000000', 10, 10, 30, 30)(ctx);
+    ctx.globalAlpha = 0.2;
+    fill('#000000', 340, 340, 40, 40)(ctx);
+  });
+  removeHaze(c);
+  assertEqual(alphaAt(c, 200, 200), 255);
+  assertEqual(alphaAt(c, 20, 20), 0);
+  assertEqual(alphaAt(c, 360, 360), 0);
+});
+
+test('removeHaze keeps separate large pieces like a pair of shoes', () => {
+  const c = canvas(400, 200, (ctx) => {
+    fill('#000000', 20, 50, 120, 100)(ctx);
+    fill('#000000', 260, 50, 120, 100)(ctx);
+  });
+  removeHaze(c);
+  assertEqual(alphaAt(c, 60, 100), 255);
+  assertEqual(alphaAt(c, 300, 100), 255);
+});
+
+test('removeHaze keeps the soft edge of the item', () => {
+  const c = canvas(200, 200, (ctx) => {
+    fill('#000000', 50, 50, 100, 100)(ctx);
+    ctx.globalAlpha = 0.3;
+    fill('#000000', 150, 50, 1, 100)(ctx);
+  });
+  removeHaze(c);
+  assert(alphaAt(c, 150, 100) > 0, 'edge was removed');
+});
+
+test('makeCutout crops tightly after cleaning up removal haze', async () => {
+  const file = await toPng(canvas(400, 400, fill('#FFFFFF', 0, 0, 400, 400)));
+  const remove = async () => canvas(400, 400, (ctx) => {
+    fill('#3366CC', 100, 120, 200, 160)(ctx);
+    fill('#3366CC', 5, 5, 20, 20)(ctx);
+    fill('#3366CC', 370, 370, 20, 20)(ctx);
+  });
+  const result = await makeCutout(file, () => {}, remove);
+  const bitmap = await createImageBitmap(result.blob);
+  assertEqual([bitmap.width, bitmap.height], [200, 160]);
 });
 
 test('dominantColour ignores transparent pixels', () => {
