@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outfit app tests</title>
+</head>
+<body>
+<pre id="results">Running</pre>
+<script type="module">
+import { run } from './harness.js';
+const files = ['./rules.test.js'];
+try {
+  for (const file of files) await import(file);
+  await run();
+} catch (e) {
+  document.getElementById('results').textContent = `0 passed, 1 failed\nFAIL loading tests: ${e.message}`;
+  document.body.dataset.done = 'true';
+}
+</script>
+</body>
+</html>
