@@ -2,6 +2,7 @@ import { familyFromHex } from './colour.js';
 
 const LIBRARY_URL = 'https://esm.sh/@imgly/background-removal@1.7.0';
 const SOLID_ALPHA = 128;
+const SPECK_FRACTION = 0.01;
 
 export class CutoutError extends Error {
   constructor(code, message = code) {
@@ -64,23 +65,32 @@ export function hasTransparency(canvas) {
 export function trimToContent(canvas) {
   const data = pixels(canvas);
   const { width, height } = canvas;
-  let left = width, right = -1, top = height, bottom = -1;
+  const columns = new Array(width).fill(0);
+  const rows = new Array(height).fill(0);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       if (data[(y * width + x) * 4 + 3] >= SOLID_ALPHA) {
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-        top = Math.min(top, y);
-        bottom = Math.max(bottom, y);
+        columns[x]++;
+        rows[y]++;
       }
     }
   }
+  const [left, right] = contentRange(columns, height);
+  const [top, bottom] = contentRange(rows, width);
   if (right < 0) return null;
   const out = document.createElement('canvas');
   out.width = right - left + 1;
   out.height = bottom - top + 1;
   out.getContext('2d').drawImage(canvas, -left, -top);
   return out;
+}
+
+// Background removal leaves stray specks, so a line only counts once enough of it is solid.
+function contentRange(counts, lineLength) {
+  const minimum = Math.max(2, Math.floor(lineLength * SPECK_FRACTION));
+  const solid = counts.findIndex((count) => count >= minimum);
+  if (solid >= 0) return [solid, counts.findLastIndex((count) => count >= minimum)];
+  return [counts.findIndex((count) => count > 0), counts.findLastIndex((count) => count > 0)];
 }
 
 export function dominantColour(canvas) {

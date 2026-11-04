@@ -44,6 +44,20 @@ test('trimToContent crops to the visible block', () => {
   assertEqual([out.width, out.height], [50, 80]);
 });
 
+test('trimToContent ignores stray specks left by background removal', () => {
+  const out = trimToContent(canvas(400, 400, (ctx) => {
+    fill('#000000', 100, 120, 200, 160)(ctx);
+    fill('#000000', 2, 3, 1, 1)(ctx);
+    fill('#000000', 396, 395, 2, 2)(ctx);
+  }));
+  assertEqual([out.width, out.height], [200, 160]);
+});
+
+test('trimToContent keeps a very small item', () => {
+  const out = trimToContent(canvas(400, 400, fill('#000000', 10, 10, 1, 1)));
+  assertEqual([out.width, out.height], [1, 1]);
+});
+
 test('dominantColour ignores transparent pixels', () => {
   const colour = dominantColour(canvas(100, 100, fill('#C0392B', 0, 0, 20, 20)));
   assertEqual(colour.family, 'red');
