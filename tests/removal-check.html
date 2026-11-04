@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Background removal check</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 16px; }
+  canvas { display: block; max-width: 100%; margin-top: 12px; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 24px 24px; }
+</style>
+</head>
+<body>
+<p>This checks whether background removal works on this device. The first run downloads about 44 MB.</p>
+<button id="start">Run check</button>
+<p id="status">Not started</p>
+<div id="output"></div>
+<script type="module">
+import { removeBackground, hasTransparency } from '../js/cutout.js';
+
+function sample() {
+  const c = document.createElement('canvas');
+  c.width = 600;
+  c.height = 600;
+  const ctx = c.getContext('2d');
+  for (let y = 0; y < 600; y += 20) {
+    for (let x = 0; x < 600; x += 20) {
+      ctx.fillStyle = (x + y) % 40 ? '#C9B79C' : '#B7A488';
+      ctx.fillRect(x, y, 20, 20);
+    }
+  }
+  ctx.fillStyle = '#24344F';
+  ctx.beginPath();
+  for (const [x, y] of [[220, 110], [380, 110], [510, 250], [450, 300], [400, 240], [400, 500], [200, 500], [200, 240], [150, 300], [90, 250]]) ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.fill();
+  return c;
+}
+
+const status = document.getElementById('status');
+document.getElementById('start').onclick = async () => {
+  const started = performance.now();
+  status.textContent = 'Working';
+  try {
+    const result = await removeBackground(sample(), (key, current, total) => {
+      status.textContent = `Working: ${key} ${Math.round((current / total) * 100)}%`;
+    });
+    document.getElementById('output').replaceChildren(result);
+    const seconds = Math.round((performance.now() - started) / 1000);
+    status.textContent = hasTransparency(result) ? `Worked in ${seconds} seconds` : `Finished in ${seconds} seconds, but nothing was removed`;
+  } catch (e) {
+    status.textContent = `Failed: ${e.message}`;
+  }
+};
+</script>
+</body>
+</html>
