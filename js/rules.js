@@ -8,7 +8,9 @@ export const SLOT_OF_TYPE = {
 };
 
 const TARGETS = { school: [1, 3], 'day-out': [1, 4], dressy: [3, 5] };
-const OCCASION_LABELS = { school: 'school', 'day-out': 'a day out', dressy: 'a dressy occasion' };
+export const OCCASIONS = Object.keys(TARGETS);
+export const WEATHERS = ['warm', 'mild', 'cold'];
+const OCCASION_LABELS ={ school: 'school', 'day-out': 'a day out', dressy: 'a dressy occasion' };
 
 const isOrAre = (type) => (type === 'pants' || type === 'shorts' || type === 'shoes' ? 'are' : 'is');
 

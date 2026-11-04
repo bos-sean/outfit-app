@@ -1,4 +1,4 @@
-import { getState, registerScreen, setState, showScreen, toast } from '../shell.js';
+import { getState, registerScreen, setState, showScreen, toast, writeContext } from '../shell.js';
 import { applySuggestion, flipCap, setContext, swipe, toggleLock, toggleOptional, zoneSlot } from '../outfit-state.js';
 import { renderMannequin } from '../mannequin.js';
 import { attachGestures } from '../gestures.js';
@@ -10,24 +10,7 @@ const OCCASIONS = [['school', 'School'], ['day-out', 'Day out'], ['dressy', 'Dre
 const WEATHER = [['warm', 'Warm'], ['mild', 'Mild'], ['cold', 'Cold']];
 const CHIPS = [['headwear', 'Hat'], ['top', 'Top'], ['layer', 'Jacket'], ['bottom', 'Bottom'], ['shoes', 'Shoes']];
 const OPTIONAL = { layer: 'layerOn', headwear: 'headwearOn' };
-const CONTEXT_KEY = 'outfit-context';
 const LOCK_ICON = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2H13v7H3V7h1.5Zm1.5 0h4V5a2 2 0 0 0-4 0v2Z"/></svg>';
-
-function readContext() {
-  try {
-    return JSON.parse(localStorage.getItem(CONTEXT_KEY)) ?? {};
-  } catch {
-    return {};
-  }
-}
-
-function writeContext({ occasion, weather }) {
-  try {
-    localStorage.setItem(CONTEXT_KEY, JSON.stringify({ occasion, weather }));
-  } catch {
-    // Remembering the picker is only a convenience.
-  }
-}
 
 const hasItems = (state, slot) => state.items.some((item) => SLOT_OF_TYPE[item.type] === slot);
 
@@ -55,9 +38,6 @@ function chip(state, slot, label, onPress) {
 }
 
 function mount(el) {
-  const saved = readContext();
-  if (saved.occasion || saved.weather) setState(setContext(getState(), saved));
-
   const pickers = document.createElement('div');
   pickers.className = 'pickers';
   const stage = document.createElement('div');

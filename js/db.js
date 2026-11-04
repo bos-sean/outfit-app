@@ -1,5 +1,7 @@
 const VERSION = 1;
+const LOST_CONNECTION = ['InvalidStateError', 'UnknownError'];
 let connection = null;
+let databaseName = 'outfit-app';
 
 export class StorageFullError extends Error {
   constructor() {
@@ -12,7 +14,8 @@ export function mapStorageError(error) {
   return error?.name === 'QuotaExceededError' ? new StorageFullError() : error;
 }
 
-export function openDb(name = 'outfit-app') {
+export function openDb(name = databaseName) {
+  databaseName = name;
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, VERSION);
     request.onupgradeneeded = () => {
@@ -20,37 +23,49 @@ export function openDb(name = 'outfit-app') {
       request.result.createObjectStore('outfits', { keyPath: 'id' });
     };
     request.onsuccess = () => {
-      connection = request.result;
-      resolve(connection);
+      const db = request.result;
+      db.onclose = () => {
+        if (connection === db) connection = null;
+      };
+      connection = db;
+      resolve(db);
     };
     request.onerror = () => reject(request.error);
   });
 }
 
-async function write(stores, work) {
-  const db = connection ?? await openDb();
-  return new Promise((resolve, reject) => {
+// iPhones can drop the connection while the app is in the background, so reconnect once.
+async function withConnection(attempt) {
+  try {
+    return await attempt(connection ?? await openDb());
+  } catch (error) {
+    if (!LOST_CONNECTION.includes(error?.name)) throw error;
+    connection = null;
+    return attempt(await openDb());
+  }
+}
+
+export function write(stores, work) {
+  return withConnection((db) => new Promise((resolve, reject) => {
     let tx;
     try {
       tx = db.transaction(stores, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(mapStorageError(tx.error));
       work(tx);
-    } catch (e) {
-      reject(mapStorageError(e));
-      return;
+    } catch (error) {
+      reject(mapStorageError(error));
+      tx?.abort();
     }
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(mapStorageError(tx.error));
-    tx.onerror = () => reject(mapStorageError(tx.error));
-  });
+  }));
 }
 
-async function readAll(store) {
-  const db = connection ?? await openDb();
-  return new Promise((resolve, reject) => {
+function readAll(store) {
+  return withConnection((db) => new Promise((resolve, reject) => {
     const request = db.transaction(store).objectStore(store).getAll();
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-  });
+  }));
 }
 
 export const saveItem = (item) => write(['items'], (tx) => tx.objectStore('items').put(item));

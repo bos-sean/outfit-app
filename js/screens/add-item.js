@@ -1,4 +1,4 @@
-import { getState, refreshItems, registerScreen, setState, showScreen, toast } from '../shell.js';
+import { getState, mountGuard, refreshItems, registerScreen, setState, showScreen, toast } from '../shell.js';
 import { makeCutout, CutoutError } from '../cutout.js';
 import { saveItem, deleteItem, StorageFullError } from '../db.js';
 import { defaultPlacement, renderMannequin } from '../mannequin.js';
@@ -12,7 +12,8 @@ const TYPES = [
   ['top', 'Top'], ['pants', 'Pants'], ['shorts', 'Shorts'], ['skirt', 'Skirt'], ['jacket', 'Jacket'],
   ['hoodie', 'Hoodie'], ['cap', 'Cap'], ['headwear', 'Other headwear'], ['shoes', 'Shoes'],
 ];
-const FIRST_TYPE = { top: 'top', bottom: 'pants', layer: 'jacket', headwear: 'cap', shoes: 'shoes' };
+const REMOVAL_MARKER = 'outfit-removal-started';
+const FIRST_TYPE ={ top: 'top', bottom: 'pants', layer: 'jacket', headwear: 'cap', shoes: 'shoes' };
 const DRESSINESS = [1, 2, 3, 4, 5].map((n) => [n, String(n)]);
 const WEATHER = [['warm', 'Warm'], ['mild', 'Mild'], ['cold', 'Cold']];
 const ERRORS = {
@@ -34,7 +35,26 @@ function field(label, control) {
   return wrapper;
 }
 
-function mount(el, { slot, itemId } = {}) {
+function setRemovalMarker(on) {
+  try {
+    if (on) localStorage.setItem(REMOVAL_MARKER, '1');
+    else localStorage.removeItem(REMOVAL_MARKER);
+  } catch {
+    // The marker only improves the message after a crash.
+  }
+}
+
+// Still set at the next visit means background removal took the whole app down last time.
+function removalCrashed() {
+  try {
+    return localStorage.getItem(REMOVAL_MARKER) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
+  const isCurrent = mountGuard();
   const existing = itemId ? getState().items.find((item) => item.id === itemId) : null;
   const leaveTo = slot ? 'outfit' : 'wardrobe';
   const firstType = FIRST_TYPE[slot] ?? 'top';
@@ -43,22 +63,42 @@ function mount(el, { slot, itemId } = {}) {
   let detected = existing ? existing.colour : null;
   let moved = Boolean(existing);
   let chosenType = existing?.type ?? firstType;
-  let message = '';
+  let message = removalCrashed() ? ERRORS['removal-failed'] : '';
   let weatherMessage = '';
+  let latestRun = 0;
+  let retry = null;
+  setRemovalMarker(false);
 
   async function cutOut(file, onDone) {
-    el.replaceChildren(heading('Add item'), paragraph('Removing the background', 'status'));
-    const status = el.querySelector('.status');
+    const run = ++latestRun;
+    setRemovalMarker(true);
+    const status = paragraph('Removing the background', 'status');
+    el.replaceChildren(heading('Add item'), status, button('Cancel', () => {
+      latestRun++;
+      setRemovalMarker(false);
+      render();
+    }, 'secondary-wide'));
+    const stillWanted = () => run === latestRun && isCurrent();
     try {
-      const result = await makeCutout(file, (key) => {
+      const result = await cutout(file, (key) => {
         status.textContent = key.startsWith('fetch') ? 'Getting the background remover ready. This only happens once' : 'Removing the background';
       });
+      if (!stillWanted()) return;
       message = '';
+      retry = null;
       onDone(result);
     } catch (error) {
+      if (!stillWanted()) return;
       message = cutoutMessage(error);
+      retry = error instanceof CutoutError && error.code === 'unreadable' ? null : { file, onDone };
       render();
+    } finally {
+      if (run === latestRun) setRemovalMarker(false);
     }
+  }
+
+  function retryButton() {
+    return button('Try again', () => cutOut(retry.file, retry.onDone), 'secondary-wide');
   }
 
   function takePhoto(file) {
@@ -85,6 +125,7 @@ function mount(el, { slot, itemId } = {}) {
     el.replaceChildren(heading(existing ? 'Change photo' : 'Add item'));
     el.append(paragraph('Lay the item flat and photograph it straight on, on a plain background.'));
     if (message) el.append(paragraph(message, 'error'));
+    if (retry) el.append(retryButton());
     el.append(photoPicker('Choose photo', takePhoto));
     el.append(button('Cancel', () => (existing ? (message = '', render()) : showScreen(leaveTo)), 'secondary-wide'));
   }
@@ -172,6 +213,7 @@ function mount(el, { slot, itemId } = {}) {
 
     if (draft.type === 'cap') el.append(backPhotoControl());
     if (message) el.append(paragraph(message, 'error'));
+    if (retry) el.append(retryButton());
 
     const actions = document.createElement('div');
     actions.className = 'form-actions';
@@ -212,7 +254,7 @@ function mount(el, { slot, itemId } = {}) {
     } catch (error) {
       message = error instanceof StorageFullError
         ? "Your iPhone's storage is full, so this item wasn't saved. Free up some space and try again"
-        : "This item couldn't be saved. Try again";
+        : "This item couldn't be saved. Close the app, reopen it, and try again";
       render();
     }
   }

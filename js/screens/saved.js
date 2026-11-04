@@ -1,33 +1,30 @@
-import { getState, refreshItems, registerScreen, setState, showScreen, toast } from '../shell.js';
+import { getState, mountGuard, refreshItems, registerScreen, setState, showScreen, toast } from '../shell.js';
 import { deleteOutfit, getOutfits, StorageFullError } from '../db.js';
-import { exportBackup, restoreBackup, BackupError } from '../backup.js';
-import { loadSaved } from '../outfit-state.js';
+import { deliverBackup, makeBackupFile, restoreBackup, BackupError } from '../backup.js';
+import { loadSaved, outfitFromSaved } from '../outfit-state.js';
 import { renderMannequin } from '../mannequin.js';
 import { button, heading, paragraph } from '../ui.js';
 
-async function shareBackup() {
-  let blob;
-  try {
-    blob = await exportBackup();
-  } catch {
-    toast("The backup couldn't be made. Try again");
-    return;
-  }
-  const name = `outfit-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  const file = new File([blob], name, { type: 'application/json' });
-  if (navigator.canShare?.({ files: [file] })) {
+// Two steps, because an iPhone can refuse to share once preparing the file has taken a while.
+function backupControls() {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const prepare = button('Back up', async () => {
+    prepare.textContent = 'Preparing';
+    prepare.disabled = true;
+    const isCurrent = mountGuard();
     try {
-      await navigator.share({ files: [file] });
-    } catch (e) {
-      if (e.name !== 'AbortError') toast("The backup couldn't be shared. Try again");
+      const file = await makeBackupFile();
+      if (!isCurrent()) return;
+      prepare.replaceWith(button('Save backup', () => deliverBackup(file), 'primary'));
+    } catch {
+      prepare.textContent = 'Back up';
+      prepare.disabled = false;
+      toast("The backup couldn't be made. Try again");
     }
-    return;
-  }
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  });
+  row.append(prepare, restoreControl());
+  return row;
 }
 
 async function restoreFrom(file) {
@@ -62,16 +59,7 @@ function restoreControl() {
 }
 
 function savedCell(saved) {
-  const { items } = getState();
-  const find = (id) => items.find((item) => item.id === id) ?? null;
-  const outfit = {
-    top: find(saved.slots.top),
-    bottom: find(saved.slots.bottom),
-    shoes: find(saved.slots.shoes),
-    layer: find(saved.slots.layer),
-    headwear: find(saved.slots.headwear),
-    capBackwards: saved.capBackwards,
-  };
+  const outfit = outfitFromSaved(getState().items, saved);
   const cell = document.createElement('div');
   cell.className = 'saved-cell';
   const open = document.createElement('button');
@@ -113,10 +101,7 @@ async function mount(el) {
   const backup = document.createElement('section');
   const title = document.createElement('h2');
   title.textContent = 'Backup';
-  const row = document.createElement('div');
-  row.className = 'row';
-  row.append(button('Back up', shareBackup), restoreControl());
-  backup.append(title, paragraph('Your clothes only live on this iPhone. Save a backup to iCloud Drive so you can get them back.'), row);
+  backup.append(title, paragraph('Your clothes only live on this iPhone. Save a backup to iCloud Drive so you can get them back.'), backupControls());
   el.append(backup);
 }
 

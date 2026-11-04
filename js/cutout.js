@@ -29,17 +29,26 @@ function encodePng(canvas) {
   });
 }
 
+// Decoded through an image element because Safari's createImageBitmap can lose a photo's rotation.
 export async function loadImage(file) {
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.src = url;
   try {
-    return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    await image.decode();
+    return image;
   } catch (e) {
     throw new CutoutError('unreadable', e.message);
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }
 
 export function resizeToLimit(source, limit = 1000) {
-  const ratio = Math.min(1, limit / Math.max(source.width, source.height));
-  return canvasFrom(source, Math.round(source.width * ratio), Math.round(source.height * ratio));
+  const width = source.naturalWidth || source.width;
+  const height = source.naturalHeight || source.height;
+  const ratio = Math.min(1, limit / Math.max(width, height));
+  return canvasFrom(source, Math.round(width * ratio), Math.round(height * ratio));
 }
 
 export function hasTransparency(canvas) {

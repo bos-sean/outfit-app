@@ -8,8 +8,11 @@ const TABS = [
   ['saved', 'Saved'],
 ];
 
+const CONTEXT_KEY = 'outfit-context';
+
 let state = createState([]);
 let toastTimer = null;
+let mountCount = 0;
 
 export const getState = () => state;
 
@@ -25,7 +28,30 @@ export function registerScreen(name, screen) {
   screens[name] = screen;
 }
 
+export function readContext() {
+  try {
+    return JSON.parse(localStorage.getItem(CONTEXT_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeContext({ occasion, weather }) {
+  try {
+    localStorage.setItem(CONTEXT_KEY, JSON.stringify({ occasion, weather }));
+  } catch {
+    // Remembering the picker is only a convenience.
+  }
+}
+
+// Tells slow work whether the screen that started it is still showing.
+export function mountGuard() {
+  const id = mountCount;
+  return () => id === mountCount;
+}
+
 export function showScreen(name, params = {}) {
+  mountCount++;
   const el = document.getElementById('screen');
   el.replaceChildren();
   el.scrollTop = 0;

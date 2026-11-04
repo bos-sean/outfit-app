@@ -3,7 +3,7 @@ import { item } from './helpers.js';
 import { openDb, saveItem, getItems, deleteItem, saveOutfit, getOutfits, deleteOutfit, replaceAll, mapStorageError, StorageFullError } from '../js/db.js';
 import { exportBackup, parseBackup, restoreBackup, BackupError } from '../js/backup.js';
 
-const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const fresh = () => openDb(`outfit-test-${Date.now()}-${Math.random()}`);
 
 async function bytes(blob) {
@@ -52,8 +52,9 @@ test('replaceAll swaps both stores', async () => {
 
 test('backup and restore give identical wardrobe', async () => {
   await fresh();
-  const image = new Blob([new Uint8Array([9, 8, 7])], { type: 'image/png' });
-  const backImage = new Blob([new Uint8Array([4, 5])], { type: 'image/png' });
+  const image = await (await fetch(PNG)).blob();
+  const backImage = await (await fetch(PNG)).blob();
+  const imageBytes = await bytes(image);
   await saveItem(item({ id: 'kept', type: 'cap', image, backImage }));
   await saveOutfit(saved());
   const text = await (await exportBackup()).text();
@@ -61,8 +62,8 @@ test('backup and restore give identical wardrobe', async () => {
   await restoreBackup(text);
   const [got] = await getItems();
   assertEqual(got.id, 'kept');
-  assertEqual(await bytes(got.image), [9, 8, 7]);
-  assertEqual(await bytes(got.backImage), [4, 5]);
+  assertEqual(await bytes(got.image), imageBytes);
+  assertEqual(await bytes(got.backImage), imageBytes);
   assertEqual(got.image.type, 'image/png');
   assertEqual((await getOutfits())[0].id, 'o1');
 });

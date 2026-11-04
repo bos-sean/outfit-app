@@ -105,17 +105,17 @@ export function removeItem(state, id) {
   return result;
 }
 
-export function loadSaved(state, saved) {
-  const find = (id) => state.items.find((item) => item.id === id) ?? null;
-  const outfit = {
-    top: find(saved.slots.top),
-    bottom: find(saved.slots.bottom),
-    shoes: find(saved.slots.shoes),
-    layer: find(saved.slots.layer),
-    headwear: find(saved.slots.headwear),
-    capBackwards: false,
-  };
+const wornInSlot = (items, slot, id) => items.find((item) => item.id === id && SLOT_OF_TYPE[item.type] === slot) ?? null;
+
+export function outfitFromSaved(items, saved) {
+  const outfit = { capBackwards: false };
+  for (const slot of ['top', 'bottom', 'shoes', 'layer', 'headwear']) outfit[slot] = wornInSlot(items, slot, saved.slots[slot]);
   outfit.capBackwards = Boolean(saved.capBackwards && outfit.headwear?.type === 'cap' && outfit.headwear.backImage);
+  return outfit;
+}
+
+export function loadSaved(state, saved) {
+  const outfit = outfitFromSaved(state.items, saved);
   return {
     ...state,
     outfit,
@@ -132,7 +132,7 @@ export function setItems(state, items) {
   const outfit = { ...state.outfit };
   const locks = new Set(state.locks);
   for (const slot of Object.keys(OPTIONAL_FLAG).concat(ALWAYS_WORN)) {
-    const worn = items.find((item) => item.id === outfit[slot]?.id) ?? null;
+    const worn = wornInSlot(items, slot, outfit[slot]?.id);
     if (!worn) locks.delete(slot);
     const wanted = !isOff(state, slot);
     outfit[slot] = worn ?? (wanted ? itemsInSlot(items, slot)[0] ?? null : null);

@@ -1,5 +1,5 @@
 // Change this on every release so phones pick up the new files.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const APP_CACHE = `outfit-app-${VERSION}`;
 const LIBRARY_CACHE = 'outfit-library-1.7.0';
 const LIBRARY_HOSTS = ['esm.sh', 'staticimgly.com'];
@@ -46,7 +46,7 @@ async function cacheFirst(request, cacheName) {
   const cached = await cache.match(request, { ignoreSearch: true });
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) cache.put(request, response.clone());
+  if (response.ok) await cache.put(request, response.clone());
   return response;
 }
 

@@ -293,3 +293,5 @@ select {
 .saved-cell { display: grid; gap: 6px; }
 .saved-open { height: 230px; padding: 8px; }
 .saved-delete { color: var(--muted); font-size: 14px; }
+
+#toast { pointer-events: none; }

@@ -1,6 +1,6 @@
 import { openDb, requestPersistence, getItems } from './db.js';
-import { createState } from './outfit-state.js';
-import { buildTabs, setState, showScreen, toast } from './shell.js';
+import { createState, setContext } from './outfit-state.js';
+import { buildTabs, readContext, setState, showScreen, toast } from './shell.js';
 import './screens/outfit.js';
 import './screens/add-item.js';
 import './screens/wardrobe.js';
@@ -11,7 +11,7 @@ async function start() {
   try {
     await openDb();
     requestPersistence();
-    setState(createState(await getItems()));
+    setState(setContext(createState(await getItems()), readContext()));
   } catch {
     toast("Your wardrobe couldn't be opened. Close the app and try again");
   }
