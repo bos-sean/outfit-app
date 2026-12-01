@@ -1,7 +1,9 @@
 import { getState, mountGuard, refreshItems, registerScreen, setState, showScreen, toast } from '../shell.js';
-import { makeCutout, CutoutError } from '../cutout.js';
+import { makeCutout, CutoutError, loadImage, resizeToLimit, hasTransparency } from '../cutout.js';
+import { findClothes as findClothesInPhoto } from '../clothing.js';
+import { startRisk, endRisk, crashedLastTime, isPickerOff, setPickerOff } from '../crash-guard.js';
 import { saveItem, deleteItem, StorageFullError } from '../db.js';
-import { defaultPlacement, renderMannequin } from '../mannequin.js';
+import { defaultPlacement, imageUrl, renderMannequin } from '../mannequin.js';
 import { attachPlacementEditor, scalePlacement } from '../placement-editor.js';
 import { removeItem } from '../outfit-state.js';
 import { SLOT_OF_TYPE } from '../rules.js';
@@ -12,13 +14,21 @@ const TYPES = [
   ['top', 'Top'], ['pants', 'Pants'], ['shorts', 'Shorts'], ['skirt', 'Skirt'], ['jacket', 'Jacket'],
   ['hoodie', 'Hoodie'], ['cap', 'Cap'], ['headwear', 'Other headwear'], ['shoes', 'Shoes'],
 ];
-const REMOVAL_MARKER = 'outfit-removal-started';
-const FIRST_TYPE ={ top: 'top', bottom: 'pants', layer: 'jacket', headwear: 'cap', shoes: 'shoes' };
+const NAMES = { top: 'top', pants: 'pants', shorts: 'shorts', skirt: 'skirt', jacket: 'jacket', hoodie: 'hoodie', cap: 'cap', headwear: 'hat', shoes: 'shoes' };
+const PLURAL = ['pants', 'shorts', 'shoes'];
+const LAYERED = ['top', 'jacket', 'hoodie'];
+const FIRST_TYPE = { top: 'top', bottom: 'pants', layer: 'jacket', headwear: 'cap', shoes: 'shoes' };
 const DRESSINESS = [1, 2, 3, 4, 5].map((n) => [n, String(n)]);
 const WEATHER = [['warm', 'Warm'], ['mild', 'Mild'], ['cold', 'Cold']];
 const ERRORS = {
   unreadable: "That file can't be opened as a photo. Try another one",
   'removal-failed': "The background couldn't be removed. In Photos, press and hold the clothing to lift it out, save the image, then choose it here",
+};
+const NOTES = {
+  noPerson: 'No one wearing clothes was found, so the background was removed instead',
+  finderFailed: "The clothing finder couldn't run, so the background was removed instead",
+  noClothes: 'No clothes found in this photo. Try a photo where the clothes are clearly visible',
+  pickerOff: 'The clothing finder was turned off after it crashed',
 };
 
 function cutoutMessage(error) {
@@ -35,25 +45,23 @@ function field(label, control) {
   return wrapper;
 }
 
-function setRemovalMarker(on) {
+// Returns null when the file can't be read, so the normal path can report it.
+async function inspect(file) {
   try {
-    if (on) localStorage.setItem(REMOVAL_MARKER, '1');
-    else localStorage.removeItem(REMOVAL_MARKER);
+    const canvas = resizeToLimit(await loadImage(file));
+    return { canvas, transparent: hasTransparency(canvas) };
   } catch {
-    // The marker only improves the message after a crash.
+    return null;
   }
 }
 
-// Still set at the next visit means background removal took the whole app down last time.
-function removalCrashed() {
-  try {
-    return localStorage.getItem(REMOVAL_MARKER) !== null;
-  } catch {
-    return false;
-  }
+function pickerStatus(key) {
+  if (key === 'fetch') return 'Getting the clothing finder ready. This only happens once';
+  if (key === 'compute') return 'Finding clothes';
+  return 'Cutting out';
 }
 
-function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
+function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothesInPhoto, store = saveItem } = {}) {
   const isCurrent = mountGuard();
   const existing = itemId ? getState().items.find((item) => item.id === itemId) : null;
   const leaveTo = slot ? 'outfit' : 'wardrobe';
@@ -63,22 +71,32 @@ function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
   let detected = existing ? existing.colour : null;
   let moved = Boolean(existing);
   let chosenType = existing?.type ?? firstType;
-  let message = removalCrashed() ? ERRORS['removal-failed'] : '';
+  let message = crashedLastTime('removal') ? ERRORS['removal-failed'] : '';
+  let note = '';
   let weatherMessage = '';
   let latestRun = 0;
   let retry = null;
-  setRemovalMarker(false);
+  let question = null;
+  let choices = null;
+  let pending = [];
+  let fromPicker = false;
+  if (crashedLastTime('picker')) setPickerOff(true);
+
+  function showProgress(text, run) {
+    const status = paragraph(text, 'status');
+    el.replaceChildren(heading('Add item'), status, button('Cancel', () => {
+      latestRun++;
+      endRisk('removal');
+      endRisk('picker');
+      render();
+    }, 'secondary-wide'));
+    return { status, stillWanted: () => run === latestRun && isCurrent() };
+  }
 
   async function cutOut(file, onDone) {
     const run = ++latestRun;
-    setRemovalMarker(true);
-    const status = paragraph('Removing the background', 'status');
-    el.replaceChildren(heading('Add item'), status, button('Cancel', () => {
-      latestRun++;
-      setRemovalMarker(false);
-      render();
-    }, 'secondary-wide'));
-    const stillWanted = () => run === latestRun && isCurrent();
+    startRisk('removal');
+    const { status, stillWanted } = showProgress('Removing the background', run);
     try {
       const result = await cutout(file, (key) => {
         status.textContent = key.startsWith('fetch') ? 'Getting the background remover ready. This only happens once' : 'Removing the background';
@@ -93,7 +111,7 @@ function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
       retry = error instanceof CutoutError && error.code === 'unreadable' ? null : { file, onDone };
       render();
     } finally {
-      if (run === latestRun) setRemovalMarker(false);
+      if (run === latestRun) endRisk('removal');
     }
   }
 
@@ -101,29 +119,189 @@ function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
     return button('Try again', () => cutOut(retry.file, retry.onDone), 'secondary-wide');
   }
 
-  function takePhoto(file) {
-    cutOut(file, ({ blob, colour }) => {
-      detected = colour;
-      const keep = draft ?? {};
-      draft = {
-        id: keep.id ?? crypto.randomUUID(),
-        type: chosenType,
-        image: blob,
-        backImage: null,
-        colour,
-        dressiness: keep.dressiness ?? 2,
-        weather: keep.weather ?? ['warm', 'mild', 'cold'],
-        patterned: keep.patterned ?? false,
-        placement: keep.placement ?? defaultPlacement(chosenType),
-        createdAt: keep.createdAt ?? Date.now(),
-      };
+  // One item per draft. In single mode (changing a photo, one slot, or retaking) only one piece is used.
+  const singleMode = () => Boolean(existing || slot || draft);
+  const wantedSlot = () => (draft ? SLOT_OF_TYPE[draft.type] : existing ? SLOT_OF_TYPE[existing.type] : slot);
+
+  function startDraft({ blob, colour }, type, picked) {
+    detected = colour;
+    fromPicker = picked;
+    const keep = draft ?? {};
+    const keepType = existing || (draft && !picked) ? (draft?.type ?? chosenType) : type;
+    chosenType = keepType;
+    draft = {
+      id: keep.id ?? crypto.randomUUID(),
+      type: keepType,
+      image: blob,
+      backImage: null,
+      colour,
+      dressiness: keep.dressiness ?? 2,
+      weather: keep.weather ?? ['warm', 'mild', 'cold'],
+      patterned: keep.patterned ?? false,
+      placement: keep.placement ?? defaultPlacement(keepType),
+      createdAt: keep.createdAt ?? Date.now(),
+    };
+    render();
+  }
+
+  const fromCutout = (result) => startDraft(result, chosenType, false);
+
+  async function takePhoto(file) {
+    note = '';
+    const run = ++latestRun;
+    startRisk('removal');
+    const { stillWanted } = showProgress('Opening the photo', run);
+    const looked = await inspect(file);
+    if (!stillWanted()) return;
+    if (!looked || looked.transparent) {
+      cutOut(file, fromCutout);
+      return;
+    }
+    endRisk('removal');
+    question = { file, canvas: looked.canvas };
+    render();
+  }
+
+  async function pickClothes({ file, canvas }) {
+    question = null;
+    if (isPickerOff()) {
+      cutOut(file, fromCutout);
+      return;
+    }
+    const run = ++latestRun;
+    startRisk('picker');
+    const { status, stillWanted } = showProgress('Finding clothes', run);
+    let result;
+    try {
+      result = await findClothes(canvas, { onProgress: (key) => { status.textContent = pickerStatus(key); } });
+    } catch {
+      if (!stillWanted()) return;
+      endRisk('picker');
+      note = NOTES.finderFailed;
+      cutOut(file, fromCutout);
+      return;
+    }
+    if (run === latestRun) endRisk('picker');
+    if (!stillWanted()) return;
+    if (!result.hasPerson) {
+      note = NOTES.noPerson;
+      cutOut(file, fromCutout);
+      return;
+    }
+    if (!result.pieces.length) {
+      message = NOTES.noClothes;
+      retry = null;
       render();
+      return;
+    }
+    offer(result.pieces);
+  }
+
+  function offer(pieces) {
+    if (singleMode()) {
+      const matches = pieces.filter((p) => SLOT_OF_TYPE[p.type] === wantedSlot());
+      const only = matches.length === 1 ? matches[0] : pieces.length === 1 ? pieces[0] : null;
+      if (only) {
+        startDraft(only, only.type, true);
+        return;
+      }
+    }
+    choices = { pieces, selected: new Set(pieces.map((_, i) => i)), single: singleMode() };
+    render();
+  }
+
+  function addSelected() {
+    const picked = choices.pieces.filter((_, i) => choices.selected.has(i));
+    if (!picked.length) {
+      message = 'Choose at least one item';
+      render();
+      return;
+    }
+    choices = null;
+    message = '';
+    const [first, ...rest] = picked;
+    pending = rest;
+    startDraft(first, first.type, true);
+  }
+
+  function nextOrLeave() {
+    if (pending.length) {
+      const [next, ...rest] = pending;
+      pending = rest;
+      draft = null;
+      moved = false;
+      message = '';
+      startDraft(next, next.type, true);
+      return;
+    }
+    showScreen(leaveTo);
+  }
+
+  function renderQuestion() {
+    el.replaceChildren(
+      heading("Who's in this photo?"),
+      paragraph('Choose someone wearing it for shop photos and mirror selfies. The app then picks out each item of clothing.'),
+      button('Someone wearing it', () => pickClothes(question), 'primary wide'),
+      button('Clothes on their own', () => {
+        const { file } = question;
+        question = null;
+        cutOut(file, fromCutout);
+      }, 'wide'),
+      button('Cancel', () => {
+        question = null;
+        render();
+      }, 'secondary-wide'),
+    );
+  }
+
+  function renderChoices() {
+    el.replaceChildren(heading(choices.single ? 'Choose the item' : 'We found these'));
+    el.append(paragraph(choices.single ? 'Tap the item to use.' : 'Untick anything you don\'t want to add.'));
+    const grid = document.createElement('div');
+    grid.className = 'pieces';
+    choices.pieces.forEach((p, i) => {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'piece';
+      cell.setAttribute('aria-pressed', String(!choices.single && choices.selected.has(i)));
+      cell.setAttribute('aria-label', NAMES[p.type]);
+      const image = document.createElement('img');
+      image.src = imageUrl(p.blob);
+      image.alt = '';
+      const label = document.createElement('span');
+      label.textContent = TYPES.find(([value]) => value === p.type)[1];
+      cell.append(image, label);
+      cell.onclick = () => {
+        if (choices.single) {
+          choices = null;
+          startDraft(p, p.type, true);
+          return;
+        }
+        if (choices.selected.has(i)) choices.selected.delete(i);
+        else choices.selected.add(i);
+        render();
+      };
+      grid.append(cell);
     });
+    el.append(grid);
+    if (message) el.append(paragraph(message, 'error'));
+    if (!choices.single) el.append(button('Add selected', addSelected, 'primary wide'));
+    el.append(button('Cancel', () => {
+      choices = null;
+      message = '';
+      render();
+    }, 'secondary-wide'));
   }
 
   function renderPhotoStep() {
     el.replaceChildren(heading(existing ? 'Change photo' : 'Add item'));
-    el.append(paragraph('Lay the item flat and photograph it straight on, on a plain background.'));
+    el.append(paragraph('Use a photo of someone wearing it, like a shop photo or mirror selfie, or lay the item flat on a plain background.'));
+    if (isPickerOff()) {
+      el.append(paragraph(NOTES.pickerOff, 'hint'), button('Try the clothing finder again', () => {
+        setPickerOff(false);
+        render();
+      }, 'secondary-wide'));
+    }
     if (message) el.append(paragraph(message, 'error'));
     if (retry) el.append(retryButton());
     el.append(photoPicker('Choose photo', takePhoto));
@@ -195,11 +373,17 @@ function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
     box.onchange = () => { draft.patterned = box.checked; };
     patterned.append(box, document.createTextNode('This item is patterned'));
 
-    el.replaceChildren(
-      heading(existing ? 'Edit item' : 'Add item'),
+    el.replaceChildren(heading(existing ? 'Edit item' : 'Add item'));
+    if (note) el.append(paragraph(note, 'hint'));
+    el.append(
       stage,
       paragraph('Drag to move it. Pinch or use the buttons to resize it.'),
       sizes,
+    );
+    if (fromPicker && LAYERED.includes(draft.type)) {
+      el.append(paragraph('If this includes a jacket and the top under it, use Gemini to keep just one.', 'hint'));
+    }
+    el.append(
       field('Type', typeSelect),
       field('Main colour', swatches()),
       field('Dressiness: 1 is casual, 5 is dressy', segmented(DRESSINESS, draft.dressiness, 'Dressiness', (dressiness) => {
@@ -218,7 +402,7 @@ function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
     const actions = document.createElement('div');
     actions.className = 'form-actions';
     actions.append(button('Save', save, 'primary'), photoPicker(existing ? 'Change photo' : 'Retake', takePhoto, 'file-button quiet'));
-    actions.append(button('Cancel', () => showScreen(leaveTo)));
+    actions.append(button('Cancel', nextOrLeave));
     el.append(actions);
     if (existing) el.append(button('Delete item', remove, 'danger'));
   }
@@ -247,14 +431,17 @@ function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
       return;
     }
     try {
-      await saveItem(draft);
+      await store(draft);
       await refreshItems();
       toast('Saved');
-      showScreen(leaveTo);
+      note = '';
+      nextOrLeave();
     } catch (error) {
+      const name = NAMES[draft.type];
+      const was = PLURAL.includes(draft.type) ? "weren't" : "wasn't";
       message = error instanceof StorageFullError
-        ? "Your iPhone's storage is full, so this item wasn't saved. Free up some space and try again"
-        : "This item couldn't be saved. Close the app, reopen it, and try again";
+        ? `Your iPhone's storage is full, so the ${name} ${was} saved. Free up some space and try again`
+        : `The ${name} couldn't be saved. Close the app, reopen it, and try again`;
       render();
     }
   }
@@ -268,7 +455,9 @@ function mount(el, { slot, itemId, cutout = makeCutout } = {}) {
 
   function render() {
     const top = el.scrollTop;
-    if (draft) renderForm();
+    if (question) renderQuestion();
+    else if (choices) renderChoices();
+    else if (draft) renderForm();
     else renderPhotoStep();
     el.scrollTop = top;
   }
