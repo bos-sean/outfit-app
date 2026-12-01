@@ -1,7 +1,7 @@
 // Change this on every release so phones pick up the new files.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const APP_CACHE = `outfit-app-${VERSION}`;
-const LIBRARY_CACHE = 'outfit-library-2';
+const LIBRARY_CACHE = 'outfit-library-1.7.0';
 const LIBRARY_HOSTS = ['esm.sh', 'staticimgly.com', 'cdn.jsdelivr.net', 'huggingface.co', 'hf.co'];
 const isLibraryHost = (hostname) => LIBRARY_HOSTS.some((host) => hostname === host || hostname.endsWith('.' + host));
 
@@ -17,6 +17,7 @@ const PRECACHE = [
   'js/clothing-model.js',
   'js/crash-guard.js',
   'js/gemini.js',
+  'js/model-gate.js',
   'js/colour.js',
   'js/cutout.js',
   'js/db.js',

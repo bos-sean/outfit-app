@@ -1,3 +1,5 @@
+import { runExclusive } from './model-gate.js';
+
 const LIBRARY_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/+esm';
 const MODEL = 'Xenova/segformer_b2_clothes';
 
@@ -9,7 +11,11 @@ function canvasBlob(canvas) {
 
 // Returns one model label index per pixel. The model is released afterwards so the
 // background remover has the phone's memory to itself.
-export async function segmentClothes(canvas, onProgress = () => {}) {
+export function segmentClothes(canvas, onProgress = () => {}) {
+  return runExclusive(() => segment(canvas, onProgress));
+}
+
+async function segment(canvas, onProgress) {
   const { pipeline, env, RawImage } = await import(LIBRARY_URL);
   env.allowLocalModels = false;
   env.useBrowserCache = false;

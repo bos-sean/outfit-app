@@ -88,8 +88,6 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
     const status = paragraph(text, 'status');
     el.replaceChildren(heading('Add item'), status, button('Cancel', () => {
       latestRun++;
-      endRisk('removal');
-      endRisk('picker');
       render();
     }, 'secondary-wide'));
     return { status, stillWanted: () => run === latestRun && isCurrent() };
@@ -113,7 +111,7 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
       retry = error instanceof CutoutError && error.code === 'unreadable' ? null : { file, onDone };
       render();
     } finally {
-      if (run === latestRun) endRisk('removal');
+      endRisk('removal');
     }
   }
 
@@ -140,7 +138,7 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
       dressiness: keep.dressiness ?? 2,
       weather: keep.weather ?? ['warm', 'mild', 'cold'],
       patterned: keep.patterned ?? false,
-      placement: keep.placement ?? defaultPlacement(keepType),
+      placement: keep.placement && (keep.type === keepType || moved) ? keep.placement : defaultPlacement(keepType),
       createdAt: keep.createdAt ?? Date.now(),
     };
     render();
@@ -154,12 +152,12 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
     startRisk('removal');
     const { stillWanted } = showProgress('Opening the photo', run);
     const looked = await inspect(file);
+    endRisk('removal');
     if (!stillWanted()) return;
     if (!looked || looked.transparent) {
       cutOut(file, fromCutout);
       return;
     }
-    endRisk('removal');
     question = { file, canvas: looked.canvas };
     render();
   }
@@ -177,13 +175,13 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
     try {
       result = await findClothes(canvas, { onProgress: (key) => { status.textContent = pickerStatus(key); } });
     } catch {
-      if (!stillWanted()) return;
       endRisk('picker');
+      if (!stillWanted()) return;
       note = NOTES.finderFailed;
       cutOut(file, fromCutout);
       return;
     }
-    if (run === latestRun) endRisk('picker');
+    endRisk('picker');
     if (!stillWanted()) return;
     if (!result.hasPerson) {
       note = NOTES.noPerson;
@@ -227,6 +225,8 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
   }
 
   function nextOrLeave() {
+    retry = null;
+    message = '';
     if (pending.length) {
       const [next, ...rest] = pending;
       pending = rest;
@@ -382,7 +382,7 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
       paragraph('Drag to move it. Pinch or use the buttons to resize it.'),
       sizes,
     );
-    el.append(geminiSection());
+    el.append(existing ? geminiSection() : paragraph('To tidy it with Gemini, save it first, then open it from your wardrobe.', 'hint'));
     if (fromPicker && LAYERED.includes(draft.type)) {
       el.append(paragraph('If this includes a jacket and the top under it, use Gemini to keep just one.', 'hint'));
     }
@@ -436,7 +436,6 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
     row.append(copyButton, open);
     const tidied = photoPicker('Add tidied photo', (file) => cutOut(file, ({ blob, colour }) => {
       draft.image = blob;
-      draft.colour = colour;
       detected = colour;
       draft.placement = defaultPlacement(draft.type);
       moved = false;

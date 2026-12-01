@@ -19,17 +19,19 @@ function write(key, value) {
   }
 }
 
+// Counted, because a cancelled run can still be finishing while a new one starts.
 export function startRisk(name) {
-  write(startedKey(name), '1');
+  write(startedKey(name), String((Number(read(startedKey(name))) || 0) + 1));
 }
 
 export function endRisk(name) {
-  write(startedKey(name), null);
+  const left = (Number(read(startedKey(name))) || 0) - 1;
+  write(startedKey(name), left > 0 ? String(left) : null);
 }
 
 export function crashedLastTime(name) {
   const crashed = read(startedKey(name)) !== null;
-  endRisk(name);
+  write(startedKey(name), null);
   return crashed;
 }
 

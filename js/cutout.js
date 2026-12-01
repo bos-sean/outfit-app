@@ -1,4 +1,5 @@
 import { familyFromHex } from './colour.js';
+import { runExclusive } from './model-gate.js';
 
 const LIBRARY_URL = 'https://esm.sh/@imgly/background-removal@1.7.0';
 const SOLID_ALPHA = 128;
@@ -173,16 +174,18 @@ export function removeHaze(canvas) {
   ctx.putImageData(image, 0, 0);
 }
 
-export async function removeBackground(canvas, onProgress = () => {}) {
-  const library = await import(LIBRARY_URL);
-  const result = await library.removeBackground(await encodePng(canvas), {
-    model: 'isnet_quint8',
-    device: 'cpu',
-    output: { format: 'image/png' },
-    progress: onProgress,
+export function removeBackground(canvas, onProgress = () => {}) {
+  return runExclusive(async () => {
+    const library = await import(LIBRARY_URL);
+    const result = await library.removeBackground(await encodePng(canvas), {
+      model: 'isnet_quint8',
+      device: 'cpu',
+      output: { format: 'image/png' },
+      progress: onProgress,
+    });
+    const bitmap = await createImageBitmap(result);
+    return canvasFrom(bitmap, bitmap.width, bitmap.height);
   });
-  const bitmap = await createImageBitmap(result);
-  return canvasFrom(bitmap, bitmap.width, bitmap.height);
 }
 
 export async function makeCutout(file, onProgress = () => {}, remove = removeBackground) {
