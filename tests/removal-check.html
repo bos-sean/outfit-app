@@ -12,6 +12,7 @@
 <body>
 <p>This checks whether background removal works on this device. The first run downloads about 44 MB.</p>
 <button id="start">Run check</button>
+<button id="clothes">Run clothing finder check</button>
 <p id="status">Not started</p>
 <div id="output"></div>
 <script type="module">
@@ -37,6 +38,29 @@ function sample() {
 }
 
 const status = document.getElementById('status');
+
+// Draws a simple figure in a top and pants, then times the clothing finder on it.
+document.getElementById('clothes').onclick = async () => {
+  const { segmentClothes } = await import('../js/clothing-model.js');
+  const c = sample();
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#E0B48C';
+  ctx.beginPath();
+  ctx.arc(300, 70, 40, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2B3A55';
+  ctx.fillRect(235, 500, 130, 100);
+  const started = performance.now();
+  status.textContent = 'Working';
+  try {
+    const { labels } = await segmentClothes(c, (key) => { status.textContent = key === 'fetch' ? 'Downloading the clothing finder' : 'Finding clothes'; });
+    const seconds = Math.round((performance.now() - started) / 1000);
+    const found = new Set(labels);
+    status.textContent = `Clothing finder worked in ${seconds} seconds, ${found.size} kinds of area found`;
+  } catch (e) {
+    status.textContent = `Clothing finder failed: ${e.message}`;
+  }
+};
 document.getElementById('start').onclick = async () => {
   const started = performance.now();
   status.textContent = 'Working';

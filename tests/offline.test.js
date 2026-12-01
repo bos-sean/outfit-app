@@ -4,6 +4,7 @@ const APP_MODULES = [
   'js/app.js', 'js/backup.js', 'js/colour.js', 'js/cutout.js', 'js/db.js', 'js/gestures.js', 'js/mannequin.js',
   'js/outfit-state.js', 'js/placement-editor.js', 'js/rules.js', 'js/shell.js', 'js/suggest.js', 'js/ui.js',
   'js/screens/add-item.js', 'js/screens/outfit.js', 'js/screens/saved.js', 'js/screens/wardrobe.js',
+  'js/clothing.js', 'js/clothing-model.js', 'js/crash-guard.js', 'js/gemini.js',
 ];
 
 async function precacheList() {

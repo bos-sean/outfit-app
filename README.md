@@ -2,7 +2,9 @@
 
 A home screen iPhone web app for trying your own clothes on a mannequin, swiping through combinations, and getting outfit suggestions from built-in style rules.
 
-Your photos and outfits stay on your phone. There are no accounts and nothing is uploaded. The background removal model is downloaded once from IMG.LY's server.
+Your photos and outfits stay on your phone. There are no accounts and nothing is uploaded. Two models are downloaded once: IMG.LY's background remover and a clothing finder ([segformer_b2_clothes](https://huggingface.co/mattmdjaga/segformer_b2_clothes)) from Hugging Face.
+
+Photos of someone wearing clothes, like shop photos and mirror selfies, are split into separate items. For a shop-style picture of an item, the app can copy instructions for the free Gemini app. Using Gemini is optional and sends that photo to Google.
 
 ## Install
 
