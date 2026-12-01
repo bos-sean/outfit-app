@@ -1,8 +1,9 @@
 // Change this on every release so phones pick up the new files.
-const VERSION = 'v7';
+const VERSION = 'v8';
 const APP_CACHE = `outfit-app-${VERSION}`;
-const LIBRARY_CACHE = 'outfit-library-1.7.0';
-const LIBRARY_HOSTS = ['esm.sh', 'staticimgly.com'];
+const LIBRARY_CACHE = 'outfit-library-2';
+const LIBRARY_HOSTS = ['esm.sh', 'staticimgly.com', 'cdn.jsdelivr.net', 'huggingface.co', 'hf.co'];
+const isLibraryHost = (hostname) => LIBRARY_HOSTS.some((host) => hostname === host || hostname.endsWith('.' + host));
 
 const PRECACHE = [
   './',
@@ -43,11 +44,19 @@ self.addEventListener('activate', (event) => {
 });
 
 async function cacheFirst(request, cacheName) {
+  // Requests for part of a file can't be stored, so they go straight to the network.
+  if (request.headers.has('range')) return fetch(request);
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request, { ignoreSearch: true });
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone());
+  if (response.status === 200) {
+    try {
+      await cache.put(request, response.clone());
+    } catch {
+      // Not being able to store a download must never stop it reaching the app.
+    }
+  }
   return response;
 }
 
@@ -60,6 +69,6 @@ async function appFile(request) {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (LIBRARY_HOSTS.includes(url.hostname)) event.respondWith(cacheFirst(event.request, LIBRARY_CACHE));
+  if (isLibraryHost(url.hostname)) event.respondWith(cacheFirst(event.request, LIBRARY_CACHE));
   else if (url.origin === self.location.origin && !url.pathname.includes('/tests/')) event.respondWith(appFile(event.request));
 });

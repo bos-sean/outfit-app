@@ -26,7 +26,7 @@ function canvasFrom(source, width, height) {
   return canvas;
 }
 
-function encodePng(canvas) {
+export function encodePng(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not encode image'))), 'image/png');
   });

@@ -1,7 +1,11 @@
+import { dominantColour, encodePng, removeBackground, removeHaze, trimToContent } from './cutout.js';
+import { segmentClothes } from './clothing-model.js';
+
 // Labels from the Xenova/segformer_b2_clothes model that the app turns into items.
 export const LABEL_TYPES = { 1: 'headwear', 4: 'top', 5: 'skirt', 6: 'pants', 9: 'shoes', 10: 'shoes' };
 
 const PERSON_LABELS = [11, 12, 13, 14, 15];
+const SKIN_LABELS = [2, ...PERSON_LABELS];
 const PIECE_ORDER = ['top', 'pants', 'skirt', 'shoes', 'headwear'];
 const MIN_PERSON_FRACTION = 0.01;
 const MIN_PIECE_FRACTION = 0.015;
@@ -48,7 +52,8 @@ export function labelsToPieces(labels, width, height) {
     masks[type].area++;
   }
   const pieces = PIECE_ORDER.map((type) => masks[type]).filter((piece) => piece && piece.area >= total * MIN_PIECE_FRACTION);
-  return { hasPerson: true, pieces };
+  const skin = Uint8Array.from(labels, (label) => (SKIN_LABELS.includes(label) ? 1 : 0));
+  return { hasPerson: true, pieces, skin };
 }
 
 function scaleMask(mask, maskWidth, maskHeight, width, height) {
@@ -81,11 +86,16 @@ function slide(values, width, height, radius, horizontal, combine) {
   return out;
 }
 
-export function composePiece(person, mask, maskWidth, maskHeight) {
+// Skin, when given, is never kept, so a softened edge can't spread onto hands or arms.
+export function composePiece(person, mask, maskWidth, maskHeight, skin = null) {
   const { width, height } = person;
   let m = scaleMask(mask, maskWidth, maskHeight, width, height);
   m = slide(slide(m, width, height, WIDEN_PIXELS, true, 'max'), width, height, WIDEN_PIXELS, false, 'max');
   m = slide(slide(m, width, height, SOFTEN_PIXELS, true, 'mean'), width, height, SOFTEN_PIXELS, false, 'mean');
+  if (skin) {
+    const skinScaled = scaleMask(skin, maskWidth, maskHeight, width, height);
+    for (let i = 0; i < m.length; i++) if (skinScaled[i]) m[i] = 0;
+  }
 
   const out = document.createElement('canvas');
   out.width = width;
@@ -96,4 +106,27 @@ export function composePiece(person, mask, maskWidth, maskHeight) {
   for (let i = 0; i < m.length; i++) image.data[i * 4 + 3] = Math.round(image.data[i * 4 + 3] * m[i]);
   ctx.putImageData(image, 0, 0);
   return out;
+}
+
+// Finds each clothing item worn in the photo and cuts it out. The clothing finder runs first,
+// then the background remover gives the person's crisp outline.
+export async function findClothes(canvas, { onProgress = () => {}, segment = segmentClothes, remove = removeBackground } = {}) {
+  const { labels, width, height } = await segment(canvas, onProgress);
+  const { hasPerson, pieces, skin } = labelsToPieces(labels, width, height);
+  if (!hasPerson || !pieces.length) return { hasPerson, pieces: [] };
+
+  let person = canvas;
+  try {
+    person = await remove(canvas, onProgress);
+  } catch {
+    // Without the background remover the clothing finder's outline is used on its own.
+  }
+  const found = [];
+  for (const piece of pieces) {
+    const cut = composePiece(person, piece.mask, width, height, skin);
+    removeHaze(cut);
+    const trimmed = trimToContent(cut);
+    if (trimmed) found.push({ type: piece.type, blob: await encodePng(trimmed), colour: dominantColour(trimmed) });
+  }
+  return { hasPerson, pieces: found };
 }

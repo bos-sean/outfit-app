@@ -128,3 +128,19 @@ test('composePiece stays clear where the person cut-out is clear', () => {
   assertEqual(alphaAt(out, 50, 100), 255);
   assertEqual(alphaAt(out, 150, 100), 0);
 });
+
+test('composePiece never spreads its soft edge into skin', () => {
+  const skin = new Uint8Array(50 * 50);
+  for (let y = 0; y < 50; y++) for (let x = 25; x < 50; x++) skin[y * 50 + x] = 1;
+  const out = composePiece(opaque(200, 200), leftHalfMask(), 50, 50, skin);
+  assertEqual(alphaAt(out, 96, 100), 255);
+  assertEqual(alphaAt(out, 101, 100), 0);
+  assertEqual(alphaAt(out, 103, 100), 0);
+});
+
+test('pieces carry the skin next to them so their edges stay off it', () => {
+  const labels = person();
+  const result = labelsToPieces(labels, SIZE, SIZE);
+  assertEqual(result.skin[40 * SIZE + 26], 1);
+  assertEqual(result.skin[30 * SIZE + 40], 0);
+});
