@@ -9,12 +9,12 @@ import { removeItem } from '../outfit-state.js';
 import { SLOT_OF_TYPE } from '../rules.js';
 import { FAMILY_HEX } from '../colour.js';
 import { button, heading, paragraph, photoPicker, segmented } from '../ui.js';
+import { geminiPrompt, GEMINI_URL, ITEM_NAMES } from '../gemini.js';
 
 const TYPES = [
   ['top', 'Top'], ['pants', 'Pants'], ['shorts', 'Shorts'], ['skirt', 'Skirt'], ['jacket', 'Jacket'],
   ['hoodie', 'Hoodie'], ['cap', 'Cap'], ['headwear', 'Other headwear'], ['shoes', 'Shoes'],
 ];
-const NAMES = { top: 'top', pants: 'pants', shorts: 'shorts', skirt: 'skirt', jacket: 'jacket', hoodie: 'hoodie', cap: 'cap', headwear: 'hat', shoes: 'shoes' };
 const PLURAL = ['pants', 'shorts', 'shoes'];
 const LAYERED = ['top', 'jacket', 'hoodie'];
 const FIRST_TYPE = { top: 'top', bottom: 'pants', layer: 'jacket', headwear: 'cap', shoes: 'shoes' };
@@ -61,7 +61,9 @@ function pickerStatus(key) {
   return 'Cutting out';
 }
 
-function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothesInPhoto, store = saveItem } = {}) {
+const copyText = (text) => navigator.clipboard.writeText(text);
+
+function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothesInPhoto, store = saveItem, copy = copyText } = {}) {
   const isCurrent = mountGuard();
   const existing = itemId ? getState().items.find((item) => item.id === itemId) : null;
   const leaveTo = slot ? 'outfit' : 'wardrobe';
@@ -264,7 +266,7 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
       cell.type = 'button';
       cell.className = 'piece';
       cell.setAttribute('aria-pressed', String(!choices.single && choices.selected.has(i)));
-      cell.setAttribute('aria-label', NAMES[p.type]);
+      cell.setAttribute('aria-label', ITEM_NAMES[p.type]);
       const image = document.createElement('img');
       image.src = imageUrl(p.blob);
       image.alt = '';
@@ -380,6 +382,7 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
       paragraph('Drag to move it. Pinch or use the buttons to resize it.'),
       sizes,
     );
+    el.append(geminiSection());
     if (fromPicker && LAYERED.includes(draft.type)) {
       el.append(paragraph('If this includes a jacket and the top under it, use Gemini to keep just one.', 'hint'));
     }
@@ -405,6 +408,42 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
     actions.append(button('Cancel', nextOrLeave));
     el.append(actions);
     if (existing) el.append(button('Delete item', remove, 'danger'));
+  }
+
+  // A free, manual tidy-up: the user takes the item to the Gemini app and brings back a shop-style picture.
+  function geminiSection() {
+    const section = document.createElement('div');
+    section.className = 'field gemini';
+    const title = document.createElement('div');
+    title.className = 'field-label';
+    title.textContent = 'Want it to look like a shop photo?';
+    const copyButton = button('Copy instructions', async () => {
+      try {
+        await copy(geminiPrompt(draft.type));
+        copyButton.textContent = 'Copied';
+      } catch {
+        toast("The instructions couldn't be copied. Try again");
+      }
+    });
+    const open = document.createElement('a');
+    open.className = 'link-button';
+    open.href = GEMINI_URL;
+    open.target = '_blank';
+    open.rel = 'noopener';
+    open.textContent = 'Open Gemini';
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.append(copyButton, open);
+    const tidied = photoPicker('Add tidied photo', (file) => cutOut(file, ({ blob, colour }) => {
+      draft.image = blob;
+      draft.colour = colour;
+      detected = colour;
+      draft.placement = defaultPlacement(draft.type);
+      moved = false;
+      render();
+    }), 'file-button quiet');
+    section.append(title, row, tidied, paragraph('Gemini is optional and free. Your photo goes to Google if you use it.', 'hint'));
+    return section;
   }
 
   function backPhotoControl() {
@@ -437,7 +476,7 @@ function mount(el, { slot, itemId, cutout = makeCutout, findClothes = findClothe
       note = '';
       nextOrLeave();
     } catch (error) {
-      const name = NAMES[draft.type];
+      const name = ITEM_NAMES[draft.type];
       const was = PLURAL.includes(draft.type) ? "weren't" : "wasn't";
       message = error instanceof StorageFullError
         ? `Your iPhone's storage is full, so the ${name} ${was} saved. Free up some space and try again`

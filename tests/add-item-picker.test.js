@@ -32,8 +32,9 @@ const cutoutStub = (calls = []) => async (file) => {
   return { blob: new Blob(['x'], { type: 'image/png' }), colour: { hex: '#FFFFFF', family: 'white' } };
 };
 
-async function choose(file) {
-  const input = screen().querySelector('input[type=file]');
+async function choose(file, label = null) {
+  const host = label ? [...screen().querySelectorAll('label')].find((l) => l.textContent.trim() === label) : screen();
+  const input = host.querySelector('input[type=file]');
   const transfer = new DataTransfer();
   transfer.items.add(file);
   input.files = transfer.files;
@@ -171,7 +172,7 @@ test('adding for one slot goes straight to the matching piece', async () => {
 test('changing a photo with no matching piece offers one choice', async () => {
   const shoes = item({ id: 'shoe', type: 'shoes', family: 'black' });
   await start({ itemId: 'shoe', cutout: cutoutStub(), findClothes: found('top', 'pants') }, [shoes]);
-  await choose(await imageFile());
+  await choose(await imageFile(), 'Change photo');
   findButton('Someone wearing it').click();
   await wait();
   assert(!findButton('Add selected'), 'multi-select shown');
